@@ -1,6 +1,6 @@
 """Streamlit: nhập số liệu trạm 220kV YTW vào cột E của file xlsx.
 
-Cài:  pip install streamlit openpyxl pandas anthropic
+Cài:  pip install -r requirements.txt
 Chạy: streamlit run app.py
 """
 import base64
@@ -9,12 +9,22 @@ import json
 import os
 import re
 
-import openpyxl
-import pandas as pd
 import streamlit as st
 
+try:
+    import openpyxl
+    import pandas as pd
+except ModuleNotFoundError as e:  # thiếu requirements.txt khi deploy
+    st.error(
+        f"Thiếu thư viện: {e.name}. Hãy đặt file requirements.txt (streamlit, openpyxl, "
+        "pandas, anthropic) cùng thư mục với app.py rồi deploy/reboot lại app."
+    )
+    st.stop()
+
 DATA_COL = 5  # cột E
-DEFAULT_TEMPLATE = "yt_latest.xlsx"
+TEMPLATE_NAME = "yt_latest.xlsx"
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_TEMPLATE = os.path.join(BASE_DIR, TEMPLATE_NAME)
 XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
@@ -117,7 +127,7 @@ with st.sidebar:
                             value=os.getenv("ANTHROPIC_API_KEY", ""))
     model = st.text_input("Model", value="claude-sonnet-5-5")
 
-tpl = st.file_uploader(f"File xlsx mẫu (bỏ trống để dùng {DEFAULT_TEMPLATE} cạnh app.py)",
+tpl = st.file_uploader(f"File xlsx mẫu (bỏ trống để dùng {TEMPLATE_NAME} cạnh app.py)",
                        type=["xlsx"])
 template_bytes = None
 if tpl:
@@ -145,7 +155,6 @@ st.caption("Kiểm tra và sửa số liệu trong bảng (nhiệt độ T1/T2 s
 edited = st.data_editor(
     make_df(st.session_state.vals),
     hide_index=True,
-    use_container_width=True,
     height=600,
     disabled=["Thiết bị", "Thông số", "Đơn vị"],
     column_config={"Giá trị": st.column_config.NumberColumn(format="%.2f")},
@@ -156,7 +165,7 @@ if template_bytes:
     result = write_workbook(template_bytes, edited)
     st.download_button("Tải file xlsx đã nhập", data=result,
                        file_name="yt_latest.xlsx", mime=XLSX_MIME)
-    if st.button(f"Ghi đè trực tiếp vào {DEFAULT_TEMPLATE} (trên máy chạy app)"):
+    if st.button(f"Ghi đè trực tiếp vào {TEMPLATE_NAME} (trên máy chạy app)"):
         with open(DEFAULT_TEMPLATE, "wb") as f:
             f.write(result)
-        st.success(f"Đã ghi đè {DEFAULT_TEMPLATE}")
+        st.success(f"Đã ghi đè {TEMPLATE_NAME}")
